@@ -64,7 +64,6 @@
       font-size: 16px; font-weight: bold; color: white; cursor: pointer;
       background: #d35400;
     }
-    /* Popup Modal */
     .modal-overlay {
       display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.55);
       justify-content: center; align-items: center; z-index: 999; padding: 15px;
@@ -144,7 +143,7 @@
 
   <script>
     const API_URL = "https://script.google.com/macros/s/AKfycbyrwjqs3sZUxODXX5hLH9AcR2sYxy4R5bwpb9xQCuiaKZash-0PaXtTPUhdNp9MJyRloA/exec";
-    const ORDER_API_URL = "https://script.google.com/macros/s/AKfycbyA6DHUPb2QwHjG7tsmYbW1w2ve_0k1A-8WkbCEqdfhIjtAQdkmuPziYzt8UMek8-xy/exec";
+    const ORDER_API_URL = "https://script.google.com/macros/s/AKfycbyrwjqs3sZUxODXX5hLH9AcR2sYxy4R5bwpb9xQCuiaKZash-0PaXtTPUhdNp9MJyRloA/exec";
     const CACHE_KEY = "demo_menu_cache_v1";
 
     let RESTAURANT_NAME = "";
@@ -193,6 +192,8 @@
 
       if (menuItems.length > 0) {
         renderMenu();
+      } else {
+        document.getElementById("menuContainer").innerHTML = "<div class='loading'>Menu abhi khali hai. Google Sheet ke 'Menu' tab ko check karein.</div>";
       }
     }
 
@@ -294,7 +295,6 @@
       const total = calculateTotal();
       const itemsList = getOrderItemsText();
 
-      // 1. Order ko Google Sheet aur Telegram mein bhejo
       fetch(ORDER_API_URL, {
         method: "POST",
         mode: "no-cors",
@@ -307,7 +307,31 @@
         })
       }).catch(err => console.error("Telegram/Sheet log error:", err));
 
-      // 2. Optional WhatsApp Bill link ready karo
       let message = `*Order Bill - ${RESTAURANT_NAME}*\n`;
       message += `Table No: ${tableNo}\n\n`;
-      message += items
+      message += itemsList + `\n`;
+      message += `\n*Total: ₹${total}*\n`;
+      message += `_Payment: Table par (Cash/QR)_`;
+      lastWaUrl = WHATSAPP_NUMBER
+        ? `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`
+        : "";
+
+      closeModal("confirmModal");
+      document.getElementById("successItems").innerText = itemsList;
+      document.getElementById("successTotal").innerText = total;
+      document.getElementById("successModal").style.display = "flex";
+
+      Object.keys(cart).forEach(k => cart[k] = 0);
+      renderMenu();
+    }
+
+    function saveBillOnWhatsApp() {
+      if (!lastWaUrl) { alert("Sheet mein WhatsApp Number nahi mila!"); return; }
+      window.open(lastWaUrl, "_blank");
+    }
+
+    loadMenu();
+  </script>
+
+</body>
+</html>
