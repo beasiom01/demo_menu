@@ -59,10 +59,37 @@
       text-align: center; font-size: 13px; color: #555; background: #fff3cd;
       padding: 6px; border-radius: 6px; margin-bottom: 10px; border: 1px solid #ffeeba;
     }
-    .btn-whatsapp {
+    .btn-order {
       width: 100%; padding: 13px; border: none; border-radius: 8px;
       font-size: 16px; font-weight: bold; color: white; cursor: pointer;
-      background: #25D366;
+      background: #d35400;
+    }
+    /* Popup Modal */
+    .modal-overlay {
+      display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.55);
+      justify-content: center; align-items: center; z-index: 999; padding: 15px;
+    }
+    .modal-box {
+      background: #fff; width: 100%; max-width: 360px; border-radius: 14px;
+      padding: 18px; text-align: center; box-shadow: 0 4px 20px rgba(0,0,0,0.25);
+    }
+    .modal-box h3 { margin: 0 0 8px 0; color: #222; }
+    .modal-items {
+      text-align: left; background: #f9f9f9; padding: 10px; border-radius: 8px;
+      font-size: 13px; color: #333; white-space: pre-line; margin: 10px 0;
+      max-height: 160px; overflow-y: auto; border: 1px solid #eee;
+    }
+    .modal-btns { display: flex; gap: 10px; margin-top: 12px; }
+    .modal-btns button {
+      flex: 1; padding: 11px; border: none; border-radius: 8px;
+      font-size: 14px; font-weight: bold; cursor: pointer;
+    }
+    .btn-cancel { background: #e0e0e0; color: #333; }
+    .btn-confirm { background: #27ae60; color: #fff; }
+    .btn-wa-save {
+      width: 100%; padding: 12px; border: none; border-radius: 8px;
+      font-size: 15px; font-weight: bold; color: #fff; background: #25D366;
+      cursor: pointer; margin-top: 10px;
     }
   </style>
 </head>
@@ -84,16 +111,45 @@
       <span>₹<span id="totalPrice">0</span></span>
     </div>
     <div class="pay-note">💳 Payment table par (Cash / QR se) karein</div>
-    <button class="btn-whatsapp" onclick="orderOnWhatsApp()">Order on WhatsApp</button>
+    <button class="btn-order" onclick="openConfirmModal()">Confirm &amp; Place Order</button>
+  </div>
+
+  <!-- Double Confirm Popup -->
+  <div id="confirmModal" class="modal-overlay">
+    <div class="modal-box">
+      <h3>Order Confirm Karein?</h3>
+      <div style="font-size:13px; color:#666;" id="modalTable"></div>
+      <div class="modal-items" id="modalItems"></div>
+      <div style="font-size:17px; font-weight:bold; color:#222;">Total: ₹<span id="modalTotal">0</span></div>
+      <div class="modal-btns">
+        <button class="btn-cancel" onclick="closeModal('confirmModal')">Cancel</button>
+        <button class="btn-confirm" onclick="sendOrderConfirmed()">Yes, Send to Kitchen</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Order Success + Optional WhatsApp Bill Save -->
+  <div id="successModal" class="modal-overlay">
+    <div class="modal-box">
+      <h3 style="color:#27ae60;">✅ Order Confirmed!</h3>
+      <p style="font-size:14px; color:#444; margin:6px 0;">Aapka order kitchen mein bhej diya gaya hai.</p>
+      <div class="modal-items" id="successItems"></div>
+      <div style="font-size:16px; font-weight:bold; color:#222;">Total: ₹<span id="successTotal">0</span></div>
+      <button class="btn-wa-save" onclick="saveBillOnWhatsApp()">Save Bill on WhatsApp</button>
+      <div class="modal-btns">
+        <button class="btn-cancel" onclick="closeModal('successModal')">Close</button>
+      </div>
+    </div>
   </div>
 
   <script>
-    const API_URL = "https://script.google.com/macros/s/AKfycbwUZI0yhU9aSQ_WYgAP_RnJomw-v-uGZJH_Dr3Jt-2rzi8ntcHuezlxk5zQaUg70ggW/exec";
+    const API_URL = "https://script.google.com/macros/s/AKfycbyrwjqs3sZUxODXX5hLH9AcR2sYxy4R5bwpb9xQCuiaKZash-0PaXtTPUhdNp9MJyRloA/exec";
     const ORDER_API_URL = "https://script.google.com/macros/s/AKfycbyA6DHUPb2QwHjG7tsmYbW1w2ve_0k1A-8WkbCEqdfhIjtAQdkmuPziYzt8UMek8-xy/exec";
-    const CACHE_KEY = "cafe_menu_cache_v3";
+    const CACHE_KEY = "demo_menu_cache_v1";
 
     let RESTAURANT_NAME = "";
     let WHATSAPP_NUMBER = "";
+    let lastWaUrl = "";
 
     const params = new URLSearchParams(window.location.search);
     const tableNo = params.get("table") || "1";
@@ -210,19 +266,35 @@
       return total;
     }
 
-    function orderOnWhatsApp() {
-      const total = calculateTotal();
-      if (total === 0) { alert("Pehle menu se koi item select karein!"); return; }
-      if (!WHATSAPP_NUMBER) { alert("Sheet mein WhatsApp Number nahi mila!"); return; }
-
+    function getOrderItemsText() {
       let itemsList = "";
       menuItems.forEach(item => {
         if (item.available && cart[item.id] > 0) {
           itemsList += `${item.name} x ${cart[item.id]} = ₹${item.price * cart[item.id]}\n`;
         }
       });
+      return itemsList.trim();
+    }
 
-      // 1. Order ko automatically Google Sheet (Orders tab) aur Telegram Group mein bhejo
+    function openConfirmModal() {
+      const total = calculateTotal();
+      if (total === 0) { alert("Pehle menu se koi item select karein!"); return; }
+
+      document.getElementById("modalTable").innerText = "Table No: " + tableNo;
+      document.getElementById("modalItems").innerText = getOrderItemsText();
+      document.getElementById("modalTotal").innerText = total;
+      document.getElementById("confirmModal").style.display = "flex";
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).style.display = "none";
+    }
+
+    function sendOrderConfirmed() {
+      const total = calculateTotal();
+      const itemsList = getOrderItemsText();
+
+      // 1. Order ko Google Sheet aur Telegram mein bhejo
       fetch(ORDER_API_URL, {
         method: "POST",
         mode: "no-cors",
@@ -230,23 +302,12 @@
         body: JSON.stringify({
           customer: "Table Customer",
           tableNo: "Table " + tableNo,
-          items: itemsList.trim(),
+          items: itemsList,
           total: String(total)
         })
       }).catch(err => console.error("Telegram/Sheet log error:", err));
 
-      // 2. Normal WhatsApp chat kholo
-      let message = `*New Order - ${RESTAURANT_NAME}*\n`;
+      // 2. Optional WhatsApp Bill link ready karo
+      let message = `*Order Bill - ${RESTAURANT_NAME}*\n`;
       message += `Table No: ${tableNo}\n\n`;
-      message += itemsList;
-      message += `\n*Total: ₹${total}*\n`;
-      message += `_Payment: Table par (Cash/QR)_`;
-      const waUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
-      window.open(waUrl, "_blank");
-    }
-
-    loadMenu();
-  </script>
-
-</body>
-</html>
+      message += items
