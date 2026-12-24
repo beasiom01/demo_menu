@@ -144,7 +144,7 @@
   <script>
     const API_URL = "https://script.google.com/macros/s/AKfycbyrwjqs3sZUxODXX5hLH9AcR2sYxy4R5bwpb9xQCuiaKZash-0PaXtTPUhdNp9MJyRloA/exec";
     const ORDER_API_URL = "https://script.google.com/macros/s/AKfycbyrwjqs3sZUxODXX5hLH9AcR2sYxy4R5bwpb9xQCuiaKZash-0PaXtTPUhdNp9MJyRloA/exec";
-    const CACHE_KEY = "demo_menu_cache_v1";
+    const CACHE_KEY = "demo_menu_cache_v2";
 
     let RESTAURANT_NAME = "";
     let WHATSAPP_NUMBER = "";
@@ -182,8 +182,9 @@
 
         return {
           id: item.id || idx + 1,
-name: item.name || item.Name || item.item || item.Item || item["Item Name"] || item["Dish Name"] || item.Dish || item.dish || item.Title || Object.values(item)[1] || "Item",desc: item.description || item.Description || item.desc || item.Desc || "",
-price: Number(item.price || item.Price || item.rate || item.Rate || item.Amount || item.amount || 0),
+          name: item.name || item.Name || item.item || item.Item || item["Item Name"] || item["Dish Name"] || item.Dish || item.dish || item.Title || Object.values(item)[2] || "Item",
+          desc: item.description || item.Description || item.desc || item.Desc || "",
+          price: Number(item.price || item.Price || item.rate || item.Rate || item.Amount || item.amount || 0),
           available: isAvailable,
           isNonVeg: isNonVeg
         };
