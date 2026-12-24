@@ -182,8 +182,7 @@
 
         return {
           id: item.id || idx + 1,
-          name: item.name || item.Name || item.item || item.Item || item["Item Name"] || item["Dish Name"] || item.Dish || item.dish || item.Title || Object.values(item)[0] || "Item",
-desc: item.description || item.Description || item.desc || item.Desc || "",
+name: item.name || item.Name || item.item || item.Item || item["Item Name"] || item["Dish Name"] || item.Dish || item.dish || item.Title || Object.values(item)[1] || "Item",desc: item.description || item.Description || item.desc || item.Desc || "",
 price: Number(item.price || item.Price || item.rate || item.Rate || item.Amount || item.amount || 0),
           available: isAvailable,
           isNonVeg: isNonVeg
