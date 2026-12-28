@@ -167,9 +167,8 @@
   <script>
     const API_URL = "https://script.google.com/macros/s/AKfycbyrwjqs3sZUxODXX5hLH9AcR2sYxy4R5bwpb9xQCuiaKZash-0PaXtTPUhdNp9MJyRloA/exec";
     const ORDER_API_URL = "https://script.google.com/macros/s/AKfycbyrwjqs3sZUxODXX5hLH9AcR2sYxy4R5bwpb9xQCuiaKZash-0PaXtTPUhdNp9MJyRloA/exec";
-    const CACHE_KEY = "demo_online_menu_cache_v1";
+    const CACHE_KEY = "demo_online_menu_cache_v2";
 
-    // Yahan apna demo UPI ID daal do (ya Sheet Settings mein 'UpiId' key se bhi aa jayega)
     let UPI_ID = "";
     let RESTAURANT_NAME = "";
     let WHATSAPP_NUMBER = "";
@@ -190,7 +189,9 @@
         document.title = RESTAURANT_NAME + " - Online Pay Menu";
       }
       if (settings.WhatsAppNumber) WHATSAPP_NUMBER = String(settings.WhatsAppNumber).trim();
-      if (settings.UpiId || settings.UPI) UPI_ID = String(settings.UpiId || settings.UPI).trim();
+
+      const sheetUpi = settings.UpiId || settings.UPI || settings.UPI_ID || settings.upiId || settings.upi || "";
+      if (sheetUpi) UPI_ID = String(sheetUpi).trim();
 
       const logo = settings.LogoUrl || settings.logoUrl || settings.Logo || "";
       if (logo) {
@@ -306,6 +307,7 @@
     function openPayModal() {
       const total = calculateTotal();
       if (total === 0) { alert("Pehle menu se koi item select karein!"); return; }
+      if (!UPI_ID) { alert("Sheet ke Settings tab mein UpiId nahi mili!"); return; }
 
       const itemsList = getOrderItemsText();
       document.getElementById("modalTable").innerText = "Table No: " + tableNo;
