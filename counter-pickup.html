@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Digital Menu - Counter Pickup</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 0; padding: 15px; background: #f4f4f4; }
+    .header { text-align: center; margin-bottom: 10px; }
+    .cafe-logo {
+      width: 75px; height: 75px; border-radius: 50%; object-fit: cover;
+      border: 2px solid #fff; box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+      display: none; margin: 0 auto 8px auto;
+    }
+    h2 { text-align: center; color: #333; margin: 0 0 5px 0; }
+    .table-box { text-align: center; margin-bottom: 15px; font-weight: bold; color: #00695c; font-size: 14px; }
+    .badge-pickup {
+      display: inline-block; background: #e0f2f1; color: #00695c;
+      font-size: 11px; font-weight: bold; padding: 3px 10px; border-radius: 12px;
+      margin-bottom: 6px; border: 1px solid #80cbc4;
+    }
+    .loading { text-align: center; color: #666; padding: 20px; font-size: 16px; }
+    .menu-item {
+      background: #fff; padding: 12px; margin-bottom: 10px; border-radius: 10px;
+      display: flex; justify-content: space-between; align-items: center; gap: 10px;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.08);
+    }
+    .menu-item.sold-out-card { opacity: 0.65; background: #fafafa; }
+    .item-info { flex: 1; }
+    .item-title-row { display: flex; align-items: center; gap: 6px; margin-bottom: 3px; flex-wrap: wrap; }
+    .diet-dot {
+      width: 12px; height: 12px; border: 1.5px solid #27ae60; border-radius: 2px;
+      display: inline-flex; justify-content: center; align-items: center; flex-shrink: 0;
+    }
+    .diet-dot::after {
+      content: ""; width: 6px; height: 6px; background: #27ae60; border-radius: 50%;
+    }
+    .diet-dot.non-veg { border-color: #e74c3c; }
+    .diet-dot.non-veg::after { background: #e74c3c; }
+    .item-info h4 { margin: 0; font-size: 15px; color: #222; }
+    .item-desc { margin: 2px 0 4px 0; color: #777; font-size: 12px; line-height: 1.3; }
+    .item-price { margin: 0; color: #333; font-size: 14px; font-weight: bold; }
+    .sold-badge {
+      background: #ffebee; color: #c62828; font-size: 11px; font-weight: bold;
+      padding: 3px 7px; border-radius: 4px; border: 1px solid #ef9a9a;
+    }
+    .avail-badge {
+      background: #e8f5e9; color: #2e7d32; font-size: 11px; font-weight: bold;
+      padding: 2px 6px; border-radius: 4px;
+    }
+    .qty-controls { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+    .qty-controls button {
+      background: #27ae60; color: white; border: none; width: 28px; height: 28px;
+      border-radius: 6px; font-size: 18px; cursor: pointer;
+    }
+    .qty-controls button:disabled { background: #ccc; cursor: not-allowed; }
+    .cart-summary {
+      position: sticky; bottom: 0; background: #fff; padding: 15px;
+      border-radius: 12px 12px 0 0; box-shadow: 0 -2px 10px rgba(0,0,0,0.15);
+      margin-top: 20px;
+    }
+    .total-row { display: flex; justify-content: space-between; font-size: 18px; font-weight: bold; margin-bottom: 10px; }
+    .btn-order {
+      width: 100%; padding: 13px; border: none; border-radius: 8px;
+      font-size: 16px; font-weight: bold; color: white; cursor: pointer;
+      background: #00695c;
+    }
+    /* Active Order Tracker Card */
+    .tracker-card {
+      display: none; background: #fff; border-radius: 12px; padding: 14px;
+      margin-bottom: 15px; box-shadow: 0 3px 10px rgba(0,0,0,0.12);
+      border-left: 5px solid #ff9800; text-align: center;
+    }
+    .tracker-card.ready {
+      border-left-color: #27ae60; background: #e8f5e9;
+    }
+    .token-pill {
+      display: inline-block; background: #263238; color: #fff;
+      font-size: 20px; font-weight: bold; padding: 4px 16px; border-radius: 20px;
+      margin: 6px 0; letter-spacing: 1px;
+    }
+    .status-text {
+      font-size: 15px; font-weight: bold; color: #e65100; margin: 6px 0;
+    }
+    .tracker-card.ready .status-text { color: #2e7d32; font-size: 16px; }
+    .btn-refresh {
+      background: #00695c; color: #fff; border: none; padding: 7px 14px;
+      border-radius: 6px; font-size: 12px; font-weight: bold; cursor: pointer; margin-top: 6px;
+    }
+    .modal-overlay {
+      display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.55);
+      justify-content: center; align-items: center; z-index: 999; padding: 15px;
+    }
+    .modal-box {
+      background: #fff; width: 100%; max-width: 360px; border-radius: 14px;
+      padding: 18px; text-align: center; box-shadow: 0 4px 20px rgba(0,0,0,0.25);
+      max-height: 90vh; overflow-y: auto;
+    }
+    .modal-box h3 { margin: 0 0 8px 0; color: #222; }
+    .modal-items {
+      text-align: left; background: #f9f9f9; padding: 10px; border-radius: 8px;
+      font-size: 13px; color: #333; white-space: pre-line; margin: 10px 0;
+      max-height: 120px; overflow-y: auto; border: 1px solid #eee;
+    }
+    .choice-btn {
+      width: 100%; padding: 13px; border: none; border-radius: 8px;
+      font-size: 15px; font-weight: bold; color: #fff; cursor: pointer; margin-top: 8px;
+    }
+    .btn-counter-pay { background: #00695c; }
+    .btn-online-pay { background: #6a1b9a; }
+    .upi-box {
+      background: #f3e5f5; border: 1px dashed #8e24aa; border-radius: 8px;
+      padding: 10px; margin: 10px 0; font-size: 13px; color: #4a148c;
+    }
+    .qr-img {
+      width: 170px; height: 170px; margin: 6px auto; display: block;
+      border: 1px solid #ddd; border-radius: 8px; padding: 4px; background: #fff;
+    }
+    .btn-copy {
+      background: #fff; color: #6a1b9a; border: 1px solid #6a1b9a;
+      padding: 5px 10px; border-radius: 6px; font-size: 12px; font-weight: bold;
+      cursor: pointer; margin-top: 6px;
+    }
+    .btn-upi {
+      display: block; width: 100%; padding: 11px; border: none; border-radius: 8px;
+      font-size: 14px; font-weight: bold; color: #fff; background: #6a1b9a;
+      cursor: pointer; text-decoration: none; box-sizing: border-box; margin-top: 8px;
+    }
+    .modal-btns { display: flex; gap: 10px; margin-top: 10px; }
+    .modal-btns button {
+      flex: 1; padding: 11px; border: none; border-radius: 8px;
+      font-size: 14px; font-weight: bold; cursor: pointer;
+    }
+    .btn-cancel { background: #e0e0e0; color: #333; }
+    .btn-confirm { background: #27ae60; color: #fff; }
+    .btn-wa-save {
+      width: 100%; padding: 12px; border: none; border-radius: 8px;
+      font-size: 15px; font-weight: bold; color: #fff; background: #25D366;
+      cursor: pointer; margin-top: 10px;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="header">
+    <img id="cafeLogo" class="cafe-logo" src="" alt="Logo">
+    <div class="badge-pickup">Counter Pickup / Self-Service</div>
+    <h2 id="restName">Loading...</h2>
+    <div class="table-box" id="tableInfo">Pickup Point: Counter</div>
+  </div>
+
+  <!-- Live Order Ready Tracker -->
+  <div id="trackerCard" class="tracker-card">
+    <div style="font-size:12px; color:#555; font-weight:bold;">AAPKA ORDER TOKEN</div>
+    <div class="token-pill" id="trackerToken">#000</div>
+    <div class="status-text" id="trackerStatus">⏳ Order ban raha hai... Please wait</div>
+    <div style="font-size:12px; color:#666;" id="trackerHint">Order ready hote hi yahan green alert aa jayega.</div>
+    <button class="btn-refresh" onclick="checkOrderStatus()">Check Order Status</button>
+  </div>
+
+  <div id="menuContainer">
+    <div class="loading">Menu load ho raha hai...</div>
+  </div>
+
+  <div class="cart-summary">
+    <div class="total-row">
+      <span>Total Bill:</span>
+      <span>₹<span id="totalPrice">0</span></span>
+    </div>
+    <button class="btn-order" onclick="openChoiceModal()">Place Pickup Order</button>
+  </div>
+
+  <!-- Step 1: Choose Payment Mode -->
+  <div id="choiceModal" class="modal-overlay">
+    <div class="modal-box">
+      <h3>Payment Kaise Karein?</h3>
+      <div style="font-size:13px; color:#666;" id="choiceTable"></div>
+      <div class="modal-items" id="choiceItems"></div>
+      <div style="font-size:17px; font-weight:bold; color:#222; margin-bottom:6px;">Total: ₹<span id="choiceTotal">0</span></div>
+
+      <button class="choice-btn btn-counter-pay" onclick="placeCounterOrder()">💵 Pay at Counter (Cash / QR)</button>
+      <button class="choice-btn btn-online-pay" onclick="openOnlinePayModal()">⚡ Pay Online Now (UPI)</button>
+      <div class="modal-btns">
+        <button class="btn-cancel" onclick="closeModal('choiceModal')">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Step 2: Online UPI Pay Modal (Clean - No UTR) -->
+  <div id="payModal" class="modal-overlay">
+    <div class="modal-box">
+      <h3>Online Payment (UPI)</h3>
+      <div style="font-size:17px; font-weight:bold; color:#222;">Payable: ₹<span id="modalTotal">0</span></div>
+
+      <div class="upi-box">
+        <img id="upiQrImg" class="qr-img" src="" alt="UPI QR">
+        <div><strong>UPI ID:</strong> <span id="upiDisplay"></span></div>
+        <button class="btn-copy" onclick="copyUpiId()">Copy UPI ID</button>
+      </div>
+
+      <a id="upiPayLink" class="btn-upi" href="#">Open GPay / PhonePe / Paytm</a>
+
+      <div class="modal-btns">
+        <button class="btn-cancel" onclick="backToChoice()">Back</button>
+        <button class="btn-confirm" onclick="sendPaidOrder()">I Have Paid ✓</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Step 3: Success Modal with Token -->
+  <div id="successModal" class="modal-overlay">
+    <div class="modal-box">
+      <h3 style="color:#27ae60;">✅ Order Confirmed!</h3>
+      <div class="token-pill" id="successToken">#000</div>
+      <p style="font-size:13px; color:#444; margin:6px 0;" id="successNote">Order ban raha hai. Ready hote hi is Token No. ke saath counter se le lein.</p>
+      <div class="modal-items" id="successItems"></div>
+      <div style="font-size:16px; font-weight:bold; color:#222;">Total: ₹<span id="successTotal">0</span></div>
+      <button class="btn-wa-save" onclick="saveBillOnWhatsApp()">Save Token on WhatsApp</button>
+      <div class="modal-btns">
+        <button class="btn-cancel" onclick="closeModal('successModal')">Track Order</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const API_URL = "https://script.google.com/macros/s/AKfycbyrwjqs3sZUxODXX5hLH9AcR2sYxy4R5bwpb9xQCuiaKZash-0PaXtTPUhdNp9MJyRloA/exec";
+    const ORDER_API_URL = "https://script.google.com/macros/s/AKfycbyrwjqs3sZUxODXX5hLH9AcR2sYxy4R5bwpb9xQCuiaKZash-0PaXtTPUhdNp9MJyRloA/exec";
+    const CACHE_KEY = "demo_menu_pickup_v1";
+    const TOKEN_KEY = "demo_active_pickup_token_v1";
+
+    let UPI_ID = "";
+    let RESTAURANT_NAME = "";
+    let WHATSAPP_NUMBER = "";
+    let lastWaUrl = "";
+    let activeToken = localStorage.getItem(TOKEN_KEY) || "";
+    let statusTimer = null;
+
+    const params = new URLSearchParams(window.location.search);
+    const tableNo = params.get("table") || "Counter";
+    document.getElementById("tableInfo").innerText = "Pickup: " + tableNo;
+
+    let menuItems = [];
+    const cart = {};
+
+    function applyData(data) {
+      const settings = data.settings || {};
+      if (settings.RestaurantName) {
+        RESTAURANT_NAME = String(settings.RestaurantName).trim();
+        document.getElementById("restName").innerText = RESTAURANT_NAME;
+        document.title = RESTAURANT_NAME + " - Counter Pickup";
+      }
+      if (settings.WhatsAppNumber) WHATSAPP_NUMBER = String(settings.WhatsAppNumber).trim();
+
+      const sheetUpi = settings.UpiId || settings.UPI || settings.UPI_ID || settings.upiId || settings.upi || "";
+      if (sheetUpi) UPI_ID = String(sheetUpi).replace(/\s+/g, "");
+
+      const logo = settings.LogoUrl || settings.logoUrl || settings.Logo || "";
+      if (logo) {
+        const imgEl = document.getElementById("cafeLogo");
+        imgEl.src = String(logo).trim();
+        imgEl.style.display = "block";
+      }
+
+      const rawItems = Array.isArray(data) ? data : (data.items || data.menu || []);
+      menuItems = rawItems.map((item, idx) => {
+        const availRaw = item.available !== undefined ? item.available : item.Available;
+        const isAvailable = !(availRaw === false || String(availRaw).toLowerCase() === "false" || String(availRaw).toLowerCase() === "no");
+        const dietRaw = String(item.diet || item.Diet || "Veg").toLowerCase();
+        const isNonVeg = dietRaw.includes("non");
+
+        return {
+          id: item.id || idx + 1,
+          name: item.name || item.Name || item.item || item.Item || item["Item Name"] || item["Dish Name"] || item.Dish || item.dish || item.Title || Object.values(item)[2] || "Item",
+          desc: item.description || item.Description || item.desc || item.Desc || "",
+          price: Number(item.price || item.Price || item.rate || item.Rate || item.Amount || item.amount || 0),
+          available: isAvailable,
+          isNonVeg: isNonVeg
+        };
+      });
+
+      if (menuItems.length > 0) {
+        renderMenu();
+      } else {
+        document.getElementById("menuContainer").innerHTML = "<div class='loading'>Menu abhi khali hai. Google Sheet ke 'Menu' tab ko check karein.</div>";
+      }
+    }
+
+    async function loadMenu() {
+      const cached = localStorage.getItem(CACHE_KEY);
+      if (cached) {
+        try { applyData(JSON.parse(cached)); } catch (e) {}
+      }
+
+      try {
+        const response = await fetch(API_URL);
+        const data = await response.json();
+        localStorage.setItem(CACHE_KEY, JSON.stringify(data));
+        applyData(data);
+      } catch (err) {
+        if (menuItems.length === 0) {
+          document.getElementById("menuContainer").innerHTML = "<div class='loading'>Menu load karne mein dikkat aayi. Page refresh karein.</div>";
+        }
+      }
+    }
+
+    function renderMenu() {
+      const container = document.getElementById("menuContainer");
+      container.innerHTML = "";
+      menuItems.forEach(item => {
+        const qty = cart[item.id] || 0;
+        const dotClass = item.isNonVeg ? "diet-dot non-veg" : "diet-dot";
+        const cardClass = item.available ? "menu-item" : "menu-item sold-out-card";
+        const statusHtml = item.available
+          ? `<span class="avail-badge">Available</span>`
+          : `<span class="sold-badge">Sold Out</span>`;
+        const descHtml = item.desc ? `<p class="item-desc">${item.desc}</p>` : "";
+
+        container.innerHTML += `
+          <div class="${cardClass}">
+            <div class="item-info">
+              <div class="item-title-row">
+                <span class="${dotClass}"></span>
+                <h4>${item.name}</h4>
+                ${statusHtml}
+              </div>
+              ${descHtml}
+              <p class="item-price">₹${item.price}</p>
+            </div>
+            <div class="qty-controls">
+              ${item.available
+                ? `<button onclick="updateQty(${item.id}, -1)">-</button>
+                   <span>${qty}</span>
+                   <button onclick="updateQty(${item.id}, 1)">+</button>`
+                : `<button disabled>+</button>`
+              }
+            </div>
+          </div>
+        `;
+      });
+      calculateTotal();
+    }
+
+    function updateQty(id, change) {
+      cart[id] = (cart[id] || 0) + change;
+      if (cart[id] < 0) cart[id] = 0;
+      renderMenu();
+    }
+
+    function calculateTotal() {
+      let total = 0;
+      menuItems.forEach(item => {
+        if (item.available) total += (cart[item.id] || 0) * item.price;
+      });
+      document.getElementById("totalPrice").innerText = total;
+      return total;
+    }
+
+    function getOrderItemsText() {
+      let itemsList = "";
+      menuItems.forEach(item => {
+        if (item.available && cart[item.id] > 0) {
+          itemsList += `${item.name} x ${cart[item.id]} = ₹${item.price * cart[item.id]}\n`;
+        }
+      });
+      return itemsList.trim();
+    }
+
+    function generateToken() {
+      return String(Math.floor(100 + Math.random() * 900));
+    }
+
+    function showTracker(token, isReady) {
+      const card = document.getElementById("trackerCard");
+      card.style.display = "block";
+      document.getElementById("trackerToken").innerText = "#" + token;
+
+      if (isReady) {
+        card.classList.add("ready");
+        document.getElementById("trackerStatus").innerText = "✅ Aapka Order Ready Hai!";
+        document.getElementById("trackerHint").innerText = "Kripya Counter par aakar Token #" + token + " dikha kar apna order le lein.";
+      } else {
+        card.classList.remove("ready");
+        document.getElementById("trackerStatus").innerText = "⏳ Order ban raha hai... Please wait";
+        document.getElementById("trackerHint").innerText = "Order ready hote hi yahan green alert aa jayega.";
+      }
+    }
+
+    async function checkOrderStatus() {
+      if (!activeToken) return;
+      try {
+        const res = await fetch(`${API_URL}?action=status&token=${encodeURIComponent(activeToken)}`);
+        const data = await res.json();
+        const st = String(data.status || "").toLowerCase();
+        if (st.includes("ready") || st.includes("done") || st.includes("completed")) {
+          showTracker(activeToken, true);
+          if (statusTimer) clearInterval(statusTimer);
+        }
+      } catch (e) {
+        // Silent fail if Apps Script doesn't have status endpoint yet
+      }
+    }
+
+    function startStatusPolling() {
+      if (statusTimer) clearInterval(statusTimer);
+      statusTimer = setInterval(checkOrderStatus, 10000);
+    }
+
+    function openChoiceModal() {
+      const total = calculateTotal();
+      if (total === 0) { alert("Pehle menu se koi item select karein!"); return; }
+
+      document.getElementById("choiceTable").innerText = "Pickup: " + tableNo;
+      document.getElementById("choiceItems").innerText = getOrderItemsText();
+      document.getElementById("choiceTotal").innerText = total;
+      document.getElementById("choiceModal").style.display = "flex";
+    }
+
+    function openOnlinePayModal() {
+      if (!UPI_ID) { alert("Sheet ke Settings tab mein UpiId nahi mili!"); return; }
+      const total = calculateTotal();
+      const pn = encodeURIComponent(RESTAURANT_NAME || "Demo Restaurant");
+      const tn = encodeURIComponent("Pickup Order");
+      const upiUrl = `upi://pay?pa=${encodeURIComponent(UPI_ID)}&pn=${pn}&am=${total}&cu=INR&tn=${tn}`;
+
+      document.getElementById("modalTotal").innerText = total;
+      document.getElementById("upiDisplay").innerText = UPI_ID;
+      document.getElementById("upiPayLink").href = upiUrl;
+      document.getElementById("upiQrImg").src =
+        `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(upiUrl)}`;
+
+      closeModal("choiceModal");
+      document.getElementById("payModal").style.display = "flex";
+    }
+
+    function backToChoice() {
+      closeModal("payModal");
+      document.getElementById("choiceModal").style.display = "flex";
+    }
+
+    function copyUpiId() {
+      if (!UPI_ID) return;
+      navigator.clipboard.writeText(UPI_ID).then(() => {
+        alert("UPI ID copy ho gayi: " + UPI_ID);
+      }).catch(() => {
+        alert("Manual copy karein: " + UPI_ID);
+      });
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).style.display = "none";
+    }
+
+    function placeCounterOrder() {
+      const total = calculateTotal();
+      const itemsList = getOrderItemsText();
+      sendOrder(itemsList, total, "Pickup Customer (PAY AT COUNTER)", "Counter par (Cash/QR)");
+      closeModal("choiceModal");
+    }
+
+    function sendPaidOrder() {
+      const total = calculateTotal();
+      const itemsList = getOrderItemsText();
+      sendOrder(itemsList + "\n[Payment: Online UPI]", total, "Pickup Customer (ONLINE PAID)", "Online UPI (Paid)");
+      closeModal("payModal");
+    }
+
+    function sendOrder(itemsList, total, customerLabel, payLabel) {
+      activeToken = generateToken();
+      localStorage.setItem(TOKEN_KEY, activeToken);
+
+      fetch(ORDER_API_URL, {
+        method: "POST",
+        mode: "no-cors",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          customer: `${customerLabel} | Token #${activeToken}`,
+          tableNo: `Pickup #${activeToken}`,
+          token: activeToken,
+          items: itemsList,
+          total: String(total)
+        })
+      }).catch(err => console.error("Sheet/Telegram error:", err));
+
+      let message = `*Counter Pickup Order - ${RESTAURANT_NAME}*\n`;
+      message += `*Token No: #${activeToken}*\n\n`;
+      message += itemsList + `\n`;
+      message += `\n*Total: ₹${total}*\n`;
+      message += `_Payment: ${payLabel}_\n`;
+      message += `_(Order ready hone par is message/token ke saath counter se le lein)_`;
+      lastWaUrl = WHATSAPP_NUMBER
+        ? `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`
+        : "";
+
+      document.getElementById("successToken").innerText = "#" + activeToken;
+      document.getElementById("successItems").innerText = itemsList;
+      document.getElementById("successTotal").innerText = total;
+      document.getElementById("successModal").style.display = "flex";
+
+      showTracker(activeToken, false);
+      startStatusPolling();
+
+      Object.keys(cart).forEach(k => cart[k] = 0);
+      renderMenu();
+    }
+
+    function saveBillOnWhatsApp() {
+      if (!lastWaUrl) { alert("Sheet mein WhatsApp Number nahi mila!"); return; }
+      window.open(lastWaUrl, "_blank");
+    }
+
+    if (activeToken) {
+      showTracker(activeToken, false);
+      startStatusPolling();
+    }
+    loadMenu();
+  </script>
+
+</body>
+</html>
