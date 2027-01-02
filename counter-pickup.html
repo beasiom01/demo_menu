@@ -154,7 +154,7 @@
     <div style="font-size:12px; color:#555; font-weight:bold;">AAPKA ORDER TOKEN</div>
     <div class="token-pill" id="trackerToken">#000</div>
     <div class="status-text" id="trackerStatus">⏳ Order ban raha hai... Please wait</div>
-    <div style="font-size:12px; color:#666;" id="trackerHint">Order ready hote hi yahan green alert aa jayega.</div>
+    <div style="font-size:12px; color:#666;" id="trackerHint">Order ready hote hi Sound + Vibration alert aa jayega.</div>
     <button class="btn-refresh" onclick="checkOrderStatus()">Check Order Status</button>
   </div>
 
@@ -212,7 +212,7 @@
     <div class="modal-box">
       <h3 style="color:#27ae60;">✅ Order Confirmed!</h3>
       <div class="token-pill" id="successToken">#000</div>
-      <p style="font-size:13px; color:#444; margin:6px 0;" id="successNote">Order ban raha hai. Ready hote hi is Token No. ke saath counter se le lein.</p>
+      <p style="font-size:13px; color:#444; margin:6px 0;" id="successNote">Order ban raha hai. Ready hote hi phone bajega aur green alert aa jayega.</p>
       <div class="modal-items" id="successItems"></div>
       <div style="font-size:16px; font-weight:bold; color:#222;">Total: ₹<span id="successTotal">0</span></div>
       <button class="btn-wa-save" onclick="saveBillOnWhatsApp()">Save Token on WhatsApp</button>
@@ -225,8 +225,8 @@
   <script>
     const API_URL = "https://script.google.com/macros/s/AKfycbyrwjqs3sZUxODXX5hLH9AcR2sYxy4R5bwpb9xQCuiaKZash-0PaXtTPUhdNp9MJyRloA/exec";
     const ORDER_API_URL = "https://script.google.com/macros/s/AKfycbyrwjqs3sZUxODXX5hLH9AcR2sYxy4R5bwpb9xQCuiaKZash-0PaXtTPUhdNp9MJyRloA/exec";
-    const CACHE_KEY = "demo_menu_pickup_v1";
-    const TOKEN_KEY = "demo_active_pickup_token_v1";
+    const CACHE_KEY = "demo_menu_pickup_v2";
+    const TOKEN_KEY = "demo_active_pickup_token_v2";
 
     let UPI_ID = "";
     let RESTAURANT_NAME = "";
@@ -241,6 +241,32 @@
 
     let menuItems = [];
     const cart = {};
+
+    // Sound + Vibration + Notification Alert
+    function playReadyAlert(token) {
+      if (navigator.vibrate) {
+        navigator.vibrate([300, 150, 300, 150, 400]);
+      }
+
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(880, ctx.currentTime);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.8);
+        osc.stop(ctx.currentTime + 0.8);
+      } catch (e) {}
+
+      if ("Notification" in window && Notification.permission === "granted") {
+        new Notification("Order Ready! 🎉", {
+          body: `Token #${token} ready hai. Kripya counter se collect karein.`
+        });
+      }
+    }
 
     function applyData(data) {
       const settings = data.settings || {};
@@ -375,13 +401,16 @@
       document.getElementById("trackerToken").innerText = "#" + token;
 
       if (isReady) {
+        if (!card.classList.contains("ready")) {
+          playReadyAlert(token);
+        }
         card.classList.add("ready");
         document.getElementById("trackerStatus").innerText = "✅ Aapka Order Ready Hai!";
         document.getElementById("trackerHint").innerText = "Kripya Counter par aakar Token #" + token + " dikha kar apna order le lein.";
       } else {
         card.classList.remove("ready");
         document.getElementById("trackerStatus").innerText = "⏳ Order ban raha hai... Please wait";
-        document.getElementById("trackerHint").innerText = "Order ready hote hi yahan green alert aa jayega.";
+        document.getElementById("trackerHint").innerText = "Order ready hote hi Sound + Vibration alert aa jayega.";
       }
     }
 
@@ -395,9 +424,7 @@
           showTracker(activeToken, true);
           if (statusTimer) clearInterval(statusTimer);
         }
-      } catch (e) {
-        // Silent fail if Apps Script doesn't have status endpoint yet
-      }
+      } catch (e) {}
     }
 
     function startStatusPolling() {
@@ -408,6 +435,10 @@
     function openChoiceModal() {
       const total = calculateTotal();
       if (total === 0) { alert("Pehle menu se koi item select karein!"); return; }
+
+      if ("Notification" in window && Notification.permission === "default") {
+        Notification.requestPermission();
+      }
 
       document.getElementById("choiceTable").innerText = "Pickup: " + tableNo;
       document.getElementById("choiceItems").innerText = getOrderItemsText();
